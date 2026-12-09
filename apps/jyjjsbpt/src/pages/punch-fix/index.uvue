@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { pickRouteParam, safeBack } from '@continew-app/core'
+import { onLoad } from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
+import { feedback } from '@/api/feedback'
+import { submitPunchFix } from '@/api/staff'
+
+const today = new Date()
+const defaultDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+
+const form = reactive({
+  enterpriseId: '',
+  idCardNo: '',
+  fixDate: defaultDate,
+  fixTime: '09:00',
+  reason: '',
+})
+const submitting = ref(false)
+const canSubmit = computed(() =>
+  Boolean(form.enterpriseId.trim() && form.idCardNo.trim().length >= 15 && form.fixDate.trim() && form.fixTime.trim() && form.reason.trim()),
+)
+
+async function handleSubmit() {
+  if (!canSubmit.value) {
+    feedback.show('请完整填写企业编号、身份证号、补卡时间及原因')
+    return
+  }
+  submitting.value = true
+  try {
+    await submitPunchFix({
+      enterpriseId: form.enterpriseId.trim(),
+      idCardNo: form.idCardNo.trim(),
+      fixDate: form.fixDate.trim(),
+      fixTime: form.fixTime.trim(),
+      reason: form.reason.trim(),
+    })
+    feedback.success('补卡申请已提交，等待企业审核')
+    safeBack('/pages/home/index')
+  }
+  catch {
+    // 统一由请求器提示
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+onLoad((options) => {
+  const dateParam = pickRouteParam('date') ?? (options?.date as string | undefined)
+  const entParam = pickRouteParam('enterpriseId') ?? (options?.enterpriseId as string | undefined)
+  if (dateParam)
+    form.fixDate = dateParam
+  if (entParam)
+    form.enterpriseId = entParam
+})
+</script>
+
+<template>
+  <AppTheme>
+    <view class="min-h-screen bg-page px-4 py-4 flex flex-col gap-4">
+      <view class="cm-surface-card p-4 flex flex-col gap-3.5">
+        <view>
+          <text class="type-caption text-secondary block mb-1.5">
+            企业编号
+          </text>
+          <view class="cm-field gap-2">
+            <wd-icon name="company" size="16px" />
+            <wd-input
+              v-model="form.enterpriseId"
+              type="number"
+              placeholder="请输入企业 ID"
+              no-border
+              clearable
+              class="flex-1"
+            />
+          </view>
+        </view>
+
+        <view>
+          <text class="type-caption text-secondary block mb-1.5">
+            本人身份证号（18 位完整证件号）
+          </text>
+          <view class="cm-field gap-2">
+            <wd-icon name="idcard" size="16px" />
+            <wd-input
+              v-model="form.idCardNo"
+              :maxlength="18"
+              placeholder="请输入 18 位身份证号码"
+              no-border
+              clearable
+              class="flex-1"
+            />
+          </view>
+        </view>
+
+        <view class="grid grid-cols-2 gap-3">
+          <view>
+            <text class="type-caption text-secondary block mb-1.5">
+              补卡日期
+            </text>
+            <view class="cm-field gap-2">
+              <wd-icon name="calendar-line" size="16px" />
+              <wd-input
+                v-model="form.fixDate"
+                placeholder="YYYY-MM-DD"
+                no-border
+                class="flex-1"
+              />
+            </view>
+          </view>
+          <view>
+            <text class="type-caption text-secondary block mb-1.5">
+              补卡时间
+            </text>
+            <view class="cm-field gap-2">
+              <wd-icon name="clock-circle" size="16px" />
+              <wd-input
+                v-model="form.fixTime"
+                placeholder="HH:mm"
+                no-border
+                class="flex-1"
+              />
+            </view>
+          </view>
+        </view>
+
+        <view>
+          <text class="type-caption text-secondary block mb-1.5">
+            补卡说明
+          </text>
+          <view class="cm-field-area">
+            <wd-textarea
+              v-model="form.reason"
+              :maxlength="200"
+              placeholder="请简述漏卡原因，例如：外出拜访客户 / 门禁识别失败"
+              :auto-height="true"
+              no-border
+            />
+          </view>
+        </view>
+      </view>
+
+      <wd-button
+        type="primary"
+        block
+        size="large"
+        :loading="submitting"
+        @click="handleSubmit"
+      >
+        提交补卡申请
+      </wd-button>
+    </view>
+  </AppTheme>
+</template>

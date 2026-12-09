@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import type { ThemeMode } from '@/composables/use-theme'
+import { computed } from 'vue'
+import { THEME_PRESETS, useTheme } from '@/composables/use-theme'
+import { useStaffStore } from '@/stores/staff'
+
+const staffStore = useStaffStore()
+const { mode, presetId, isDark, currentPreset, setMode, setPreset } = useTheme()
+
+const modeOptions: Array<{ label: string, value: ThemeMode }> = [
+  { label: '浅色模式', value: 'light' },
+  { label: '深色模式', value: 'dark' },
+  { label: '跟随系统', value: 'auto' },
+]
+
+const modeModel = computed({
+  get: () => mode.value,
+  set: (val: string) => setMode(val as ThemeMode),
+})
+</script>
+
+<template>
+  <AppTheme>
+    <view class="min-h-screen bg-page px-4 py-4 flex flex-col gap-3.5">
+      <view class="cm-surface-card p-4">
+        <cm-section-header title="明暗显示模式" class="mb-2.5">
+          <template #right>
+            <cm-status-badge :text="isDark ? '深色生效中' : '浅色生效中'" tone="accent" />
+          </template>
+        </cm-section-header>
+        <cm-segmented-tabs v-model="modeModel" :options="modeOptions" />
+      </view>
+
+      <view class="cm-surface-card p-4">
+        <cm-section-header
+          title="动态主题配色"
+          :action-text="currentPreset.name"
+          class="mb-2.5"
+        />
+        <view class="grid grid-cols-2 gap-2.5">
+          <view
+            v-for="item in THEME_PRESETS"
+            :key="item.id"
+            class="p-3 rounded-xl border border-solid transition-all"
+            :class="presetId === item.id ? 'cm-card-selected' : 'bg-sunken border-line'"
+            @tap="setPreset(item.id)"
+          >
+            <view class="flex flex-row items-center justify-between mb-1.5">
+              <view class="flex flex-row items-center gap-1.5">
+                <view class="w-4.5 h-4.5 rounded-full" :style="`background:${item.primaryLight};`" />
+                <view class="w-4.5 h-4.5 rounded-full" :style="`background:${item.accentLight};`" />
+              </view>
+              <wd-icon v-if="presetId === item.id" name="check-circle" size="16px" />
+            </view>
+            <text class="type-label text-main block">
+              {{ item.name }}
+            </text>
+            <text class="type-caption text-secondary block mt-0.5">
+              {{ item.subtitle }}
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <view class="cm-surface-card p-4">
+        <cm-section-header title="实时视觉预览" class="mb-2.5" />
+        <cm-stat-hero
+          :tag="currentPreset.name"
+          label="预览补助金额"
+          value="3,600.00"
+          unit="元"
+          class="mb-3"
+        />
+        <view class="flex flex-row items-center justify-between gap-2 mb-3">
+          <cm-status-badge text="已通过" tone="ok" />
+          <cm-status-badge text="待审核" tone="info" />
+          <cm-status-badge text="催补材料" tone="warn" />
+          <cm-status-badge text="已驳回" tone="danger" />
+        </view>
+        <cm-progress-bar :percent="82" tone="brand" :height="8" />
+      </view>
+
+      <view class="cm-surface-card overflow-hidden">
+        <view class="px-4 pt-4 pb-1">
+          <cm-section-header title="当前终端信息" />
+        </view>
+        <cm-list-item title="所属企业" :right-text="staffStore.brief?.enterpriseName || '未登录访客'" />
+        <cm-list-item title="账号状态" :right-text="staffStore.token ? '已登录验证' : '未登录'" :border="false" />
+      </view>
+    </view>
+  </AppTheme>
+</template>

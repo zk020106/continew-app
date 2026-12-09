@@ -1,0 +1,98 @@
+/* ==========================================================================
+ * 就业奖励金申报平台 · 员工个人端 Design Tokens (Default: Gov-Jade 政务墨蓝 + 玉青)
+ * ==========================================================================
+ * 规则：
+ * - 页面与组件模板仅使用 uno.config.ts 的语义类（bg-page / bg-card / text-brand / text-accent 等）
+ * - 运行时主题预设与深浅模式切换通过 AppThemeSurface 覆盖下列 CSS 变量，三端免 DOM 响应式生效
+ * ========================================================================== */
+
+:root,
+page {
+  --cm-primary: #1b3a57;
+  --cm-primary-hover: #2a5378;
+  --cm-primary-active: #13293e;
+  --cm-primary-soft: rgba(27, 58, 87, 0.09);
+  --cm-primary-soft-strong: rgba(27, 58, 87, 0.16);
+  --cm-primary-shadow: rgba(27, 58, 87, 0.24);
+  --cm-on-primary: #ffffff;
+
+  --cm-accent: #2c8c7d;
+  --cm-accent-soft: #e8f4f1;
+
+  --cm-success-soft: rgba(46, 125, 91, 0.12);
+  --cm-warning-soft: rgba(169, 121, 31, 0.12);
+  --cm-danger-soft: rgba(179, 69, 58, 0.11);
+  --cm-accent-purple: #6d28d9;
+  --cm-accent-purple-soft: rgba(109, 40, 217, 0.1);
+
+  --cm-bg-page: #f4f6f8;
+  --cm-bg-card: #ffffff;
+  --cm-bg-elevated: #ffffff;
+  --cm-bg-sunken: #eef2f5;
+  --cm-bg-tabbar: rgba(255, 255, 255, 0.94);
+  --cm-border: rgba(27, 58, 87, 0.08);
+  --cm-border-strong: rgba(27, 58, 87, 0.16);
+  --cm-divider: rgba(27, 58, 87, 0.06);
+
+  --cm-brand-gradient: linear-gradient(150deg, #1b3a57 0%, #27506f 58%, #2c8c7d 130%);
+  --cm-accent-gradient: linear-gradient(145deg, #1f6f63 0%, #2c8c7d 55%, #3ca795 100%);
+  --cm-hero-aura: radial-gradient(ellipse 85% 42% at 50% 0%, rgba(27, 58, 87, 0.11) 0%, rgba(27, 58, 87, 0) 72%);
+
+  --cm-elevation-1: 0 1px 2px rgba(27, 58, 87, 0.04), 0 4px 12px rgba(27, 58, 87, 0.03);
+  --cm-elevation-2: 0 4px 16px rgba(27, 58, 87, 0.07), 0 1px 3px rgba(27, 58, 87, 0.04);
+  --cm-elevation-3: 0 12px 28px rgba(27, 58, 87, 0.11), 0 2px 8px rgba(27, 58, 87, 0.05);
+  --cm-elevation-brand: 0 8px 20px var(--cm-primary-shadow);
+
+  --cm-radius-sm: 8px;
+  --cm-radius-md: 12px;
+  --cm-radius-lg: 16px;
+  --cm-radius-xl: 22px;
+  --cm-radius-pill: 999px;
+
+  --cm-duration-fast: 120ms;
+  --cm-duration-base: 200ms;
+  --cm-duration-slow: 320ms;
+  --cm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --cm-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.wot-theme-dark {
+  --cm-primary: #4bb4a3;
+  --cm-primary-hover: #62c5b5;
+  --cm-primary-active: #379989;
+  --cm-primary-soft: rgba(75, 180, 163, 0.16);
+  --cm-primary-soft-strong: rgba(75, 180, 163, 0.24);
+  --cm-primary-shadow: rgba(11, 17, 23, 0.48);
+  --cm-on-primary: #ffffff;
+
+  --cm-accent: #5cd0bc;
+  --cm-accent-soft: rgba(75, 180, 163, 0.15);
+
+  --cm-success-soft: rgba(16, 185, 129, 0.16);
+  --cm-warning-soft: rgba(245, 158, 11, 0.16);
+  --cm-danger-soft: rgba(239, 68, 68, 0.16);
+  --cm-accent-purple: #a78bfa;
+  --cm-accent-purple-soft: rgba(167, 139, 250, 0.16);
+
+  --cm-bg-page: #0b1117;
+  --cm-bg-card: #121a23;
+  --cm-bg-elevated: #18232e;
+  --cm-bg-sunken: #1c2834;
+  --cm-bg-tabbar: rgba(15, 22, 30, 0.94);
+  --cm-border: rgba(255, 255, 255, 0.08);
+  --cm-border-strong: rgba(255, 255, 255, 0.16);
+  --cm-divider: rgba(255, 255, 255, 0.07);
+
+  --cm-brand-gradient: linear-gradient(150deg, #1b3a57 0%, #224b6b 55%, #2c8c7d 125%);
+  --cm-accent-gradient: linear-gradient(145deg, #1a5c52 0%, #2c8c7d 60%, #3aa391 100%);
+  --cm-hero-aura: radial-gradient(ellipse 85% 42% at 50% 0%, rgba(75, 180, 163, 0.18) 0%, rgba(75, 180, 163, 0) 72%);
+
+  --cm-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --cm-elevation-2: 0 6px 18px rgba(0, 0, 0, 0.52);
+  --cm-elevation-3: 0 14px 32px rgba(0, 0, 0, 0.62);
+  --cm-elevation-brand: 0 8px 24px var(--cm-primary-shadow);
+}
+
+page {
+  background-color: #f4f6f8;
+}

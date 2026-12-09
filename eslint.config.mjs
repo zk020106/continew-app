@@ -10,6 +10,7 @@ export default continew(
       '**/*.d.ts',
       '**/auto-imports.d.ts',
       '**/components.d.ts',
+      '**/src/manifest.json',
       'LICENSE',
     ],
   },

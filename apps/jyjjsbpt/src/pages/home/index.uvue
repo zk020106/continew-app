@@ -1,0 +1,228 @@
+<script setup lang="ts">
+import type {
+  StaffAttendanceResp,
+  StaffProgressResp,
+  StaffSubsidyResp,
+} from '@/api/staff'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import {
+  fetchStaffAttendance,
+  fetchStaffMessages,
+  fetchStaffProgress,
+  fetchStaffSubsidy,
+} from '@/api/staff'
+import { useStaffStore } from '@/stores/staff'
+import { routeGuard } from '@/utils/auth'
+
+const staffStore = useStaffStore()
+
+const loading = ref(true)
+const loadError = ref('')
+const progress = ref<StaffProgressResp | null>(null)
+const subsidy = ref<StaffSubsidyResp | null>(null)
+const attendance = ref<StaffAttendanceResp | null>(null)
+const unreadCount = ref(0)
+
+const staffName = computed(() => staffStore.me?.name || staffStore.brief?.name || '员工用户')
+const enterpriseName = computed(() => staffStore.me?.enterpriseName || staffStore.brief?.enterpriseName || '备案用工企业')
+const staffTypeLabel = computed(() => {
+  const t = staffStore.me?.type ?? staffStore.brief?.type
+  return t === 1 ? '实习生' : '社招员工'
+})
+
+const heroAmount = computed(() => {
+  const paid = subsidy.value?.totalPaid ?? 0
+  const pending = subsidy.value?.pendingAmount ?? 0
+  return (pending > 0 ? pending : paid).toFixed(2)
+})
+
+const heroLabel = computed(() => ((subsidy.value?.pendingAmount ?? 0) > 0 ? '在途申报预计补助' : '累计已发放奖励金'))
+
+const heroFooterItems = computed(() => [
+  `已发放 ￥${(subsidy.value?.totalPaid ?? 0).toFixed(0)}`,
+  `审核在途 ￥${(subsidy.value?.pendingAmount ?? 0).toFixed(0)}`,
+  `本月出勤 ${attendance.value?.current ? `${attendance.value.current.rate.toFixed(0)}%` : '--'}`,
+])
+
+const firstTodo = computed(() => progress.value?.todos?.[0] ?? null)
+
+const quickNavs = [
+  { key: 'verify', title: '资质核验', desc: '四项比对明细', icon: 'safe', tone: 'cm-icon-brand', bg: 'bg-brand-soft', url: '/pages/verify/index', tab: true },
+  { key: 'material', title: '材料上传', desc: '证件与协议补交', icon: 'folder', tone: 'cm-icon-accent', bg: 'bg-accent-soft', url: '/pages/material/index', tab: false },
+  { key: 'attendance', title: '出勤统计', desc: '打卡与达标率', icon: 'calendar-line', tone: 'cm-icon-success', bg: 'bg-success-soft', url: '/pages/attendance/index', tab: true },
+  { key: 'subsidy', title: '补助记录', desc: '批次与收款卡号', icon: 'gift', tone: 'cm-icon-warning', bg: 'bg-warning-soft', url: '/pages/subsidy/index', tab: true },
+]
+
+async function loadData() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const [, progRes, subRes, attRes, msgRes] = await Promise.all([
+      staffStore.loadMe(),
+      fetchStaffProgress(),
+      fetchStaffSubsidy(),
+      fetchStaffAttendance(),
+      fetchStaffMessages({ page: 1, size: 1 }),
+    ])
+    progress.value = progRes
+    subsidy.value = subRes
+    attendance.value = attRes
+    unreadCount.value = msgRes.unread ?? 0
+  }
+  catch (err) {
+    loadError.value = err instanceof Error ? err.message : '加载首页数据失败'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function goNav(url: string, isTab: boolean) {
+  if (isTab)
+    uni.switchTab({ url })
+  else
+    uni.navigateTo({ url })
+}
+
+function goTodo(kind: string) {
+  uni.navigateTo({
+    url: kind === 'profile' ? '/pages/profile-edit/index' : '/pages/material/index',
+  })
+}
+
+function goMessages() {
+  uni.navigateTo({ url: '/pages/messages/index' })
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/home/index'))
+    return
+  void loadData()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <cm-page
+      :loading="loading && !progress"
+      :error="loadError"
+      :on-retry="loadData"
+      empty-text="暂无申报档案"
+    >
+      <view class="px-4 pb-24 cm-aura-bg cm-safe-top">
+        <view class="flex flex-row items-center justify-between pt-1 pb-3.5">
+          <view class="min-w-0 pr-3">
+            <view class="flex flex-row items-center gap-2">
+              <text class="type-page-title text-main truncate">
+                {{ staffName }}
+              </text>
+              <cm-status-badge :text="staffTypeLabel" tone="accent" />
+            </view>
+            <text class="type-caption text-secondary block mt-0.5 truncate">
+              {{ enterpriseName }}
+            </text>
+          </view>
+          <view
+            class="relative w-9 h-9 rounded-full bg-card border border-solid border-line flex flex-row items-center justify-center shrink-0"
+            @tap="goMessages"
+          >
+            <wd-icon name="notification" size="17px" />
+            <view
+              v-if="unreadCount > 0"
+              class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-danger text-on-brand flex flex-row items-center justify-center"
+            >
+              <text class="text-2.5 leading-none font-semibold">
+                {{ unreadCount > 99 ? '99+' : unreadCount }}
+              </text>
+            </view>
+          </view>
+        </view>
+
+        <view v-if="firstTodo" class="mb-3.5">
+          <cm-notice-banner
+            tone="warn"
+            :title="`待办提醒：${firstTodo.title}`"
+            :description="firstTodo.detail || '请尽快完善信息或补齐申报材料，避免影响批次审核'"
+            action-text="去处理"
+            @action="goTodo(firstTodo.kind)"
+          />
+        </view>
+
+        <cm-stat-hero
+          :tag="progress?.applyNo ? `单号 ${progress.applyNo}` : '申报周期跟踪中'"
+          :label="heroLabel"
+          :value="heroAmount"
+          unit="元"
+          :footer-items="heroFooterItems"
+          class="mb-4"
+        />
+
+        <view class="grid grid-cols-2 gap-2.5 mb-4">
+          <view
+            v-for="item in quickNavs"
+            :key="item.key"
+            class="cm-surface-card p-3.5 flex flex-row items-center gap-3 active:opacity-80"
+            @tap="goNav(item.url, item.tab)"
+          >
+            <view class="w-10 h-10 rounded-xl flex flex-row items-center justify-center shrink-0" :class="[item.bg, item.tone]">
+              <wd-icon :name="item.icon" size="20px" />
+            </view>
+            <view class="min-w-0">
+              <text class="type-label text-main block">
+                {{ item.title }}
+              </text>
+              <text class="type-caption text-secondary block mt-0.5 truncate">
+                {{ item.desc }}
+              </text>
+            </view>
+          </view>
+        </view>
+
+        <view class="cm-surface-card p-4 mb-4">
+          <cm-section-header title="申报全流程进度" class="mb-2.5">
+            <template #right>
+              <cm-status-badge
+                :text="progress?.steps?.length ? `${progress.steps.filter(s => s.state === 1).length}/${progress.steps.length} 步完成` : '跟踪中'"
+                tone="info"
+              />
+            </template>
+          </cm-section-header>
+          <cm-steps v-if="progress?.steps?.length" :items="progress.steps" />
+          <text v-else class="type-caption text-secondary">
+            暂无申报批次记录，提交材料后将自动展示流程节点
+          </text>
+        </view>
+
+        <view class="cm-surface-card overflow-hidden mb-4">
+          <view class="px-4 pt-4 pb-1">
+            <cm-section-header
+              title="个人待办事项"
+              :action-text="`${progress?.todos?.length ?? 0} 项`"
+            />
+          </view>
+          <view v-if="progress?.todos?.length">
+            <cm-list-item
+              v-for="(todo, idx) in progress.todos"
+              :key="`${todo.kind}-${idx}`"
+              :title="todo.title"
+              :subtitle="todo.detail || (todo.deadline ? `截止：${todo.deadline}` : '建议尽快完成')"
+              :icon="todo.kind === 'profile' ? 'user' : 'folder'"
+              icon-tone="warn"
+              right-text="去处理"
+              right-tone="brand"
+              clickable
+              arrow
+              :border="idx < progress.todos.length - 1"
+              @click="goTodo(todo.kind)"
+            />
+          </view>
+          <view v-else class="px-4 pb-4">
+            <cm-empty text="当前没有待补办事项" icon="check-circle" />
+          </view>
+        </view>
+      </view>
+    </cm-page>
+    <AppTabBar current="home" />
+  </AppTheme>
+</template>

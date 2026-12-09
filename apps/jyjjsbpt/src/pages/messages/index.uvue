@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import type { StaffMessageItem } from '@/api/staff'
+import { onShow } from '@dcloudio/uni-app'
+import { ref } from 'vue'
+import { feedback } from '@/api/feedback'
+import { fetchStaffMessages, markMessagesRead } from '@/api/staff'
+import { routeGuard } from '@/utils/auth'
+
+const loading = ref(true)
+const loadError = ref('')
+const category = ref('0')
+const unread = ref(0)
+const total = ref(0)
+const list = ref<StaffMessageItem[]>([])
+const page = ref(1)
+
+const tabOptions = [
+  { label: '全部', value: '0' },
+  { label: '待办', value: '1' },
+  { label: '结果', value: '2' },
+  { label: '公告', value: '3' },
+]
+
+function categoryLabel(cat: number) {
+  if (cat === 1)
+    return '待办'
+  if (cat === 2)
+    return '审核结果'
+  return '政策公告'
+}
+
+function categoryTone(cat: number) {
+  if (cat === 1)
+    return 'warn' as const
+  if (cat === 2)
+    return 'ok' as const
+  return 'info' as const
+}
+
+async function loadMessages(reset = true) {
+  if (reset)
+    page.value = 1
+  loading.value = true
+  loadError.value = ''
+  try {
+    const catNum = Number(category.value)
+    const res = await fetchStaffMessages({
+      category: catNum > 0 ? catNum : undefined,
+      page: page.value,
+      size: 20,
+    })
+    unread.value = res.unread ?? 0
+    total.value = res.total ?? 0
+    list.value = reset ? (res.list ?? []) : [...list.value, ...(res.list ?? [])]
+  }
+  catch (err) {
+    loadError.value = err instanceof Error ? err.message : '加载消息失败'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function handleTabChange(val: string | number) {
+  category.value = String(val)
+  void loadMessages(true)
+}
+
+async function handleReadAll() {
+  if (unread.value === 0)
+    return
+  try {
+    await markMessagesRead({ all: true })
+    list.value = list.value.map(item => ({ ...item, read: true }))
+    unread.value = 0
+    feedback.success('已全部标为已读')
+  }
+  catch {
+    // 统一由请求器提示
+  }
+}
+
+async function handleReadOne(item: StaffMessageItem) {
+  if (item.read)
+    return
+  try {
+    await markMessagesRead({ ids: [item.id] })
+    item.read = true
+    unread.value = Math.max(0, unread.value - 1)
+  }
+  catch {
+    // 忽略瞬时错误
+  }
+}
+
+function loadMore() {
+  if (list.value.length >= total.value || loading.value)
+    return
+  page.value += 1
+  void loadMessages(false)
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/messages/index'))
+    return
+  void loadMessages(true)
+})
+</script>
+
+<template>
+  <AppTheme>
+    <cm-page
+      :loading="loading && list.length === 0"
+      :error="loadError"
+      :on-retry="() => loadMessages(true)"
+      empty-text="暂无消息通知"
+    >
+      <view class="px-4 py-4 flex flex-col gap-3.5">
+        <view class="flex flex-row items-center justify-between">
+          <text class="type-caption text-secondary">
+            未读 {{ unread }} 条 / 共 {{ total }} 条
+          </text>
+          <text
+            class="type-label"
+            :class="unread > 0 ? 'text-brand' : 'text-placeholder'"
+            @tap="handleReadAll"
+          >
+            全部已读
+          </text>
+        </view>
+
+        <cm-segmented-tabs
+          :model-value="category"
+          :options="tabOptions"
+          @change="handleTabChange"
+        />
+
+        <view v-if="list.length" class="flex flex-col gap-2.5">
+          <view
+            v-for="item in list"
+            :key="String(item.id)"
+            class="cm-surface-card p-4"
+            @tap="handleReadOne(item)"
+          >
+            <view class="flex flex-row items-center gap-2 mb-1.5">
+              <view
+                v-if="!item.read"
+                class="w-2 h-2 rounded-full bg-danger shrink-0"
+              />
+              <cm-status-badge :text="categoryLabel(item.category)" :tone="categoryTone(item.category)" />
+              <text class="type-label text-main flex-1 min-w-0 truncate">
+                {{ item.title }}
+              </text>
+            </view>
+            <text class="type-body text-secondary block">
+              {{ item.content }}
+            </text>
+            <text class="type-caption text-auxiliary block mt-2">
+              {{ item.createTime }}
+            </text>
+          </view>
+
+          <view v-if="list.length < total" class="pt-1">
+            <wd-button variant="plain" block :loading="loading" @click="loadMore">
+              加载更多
+            </wd-button>
+          </view>
+        </view>
+
+        <view v-else class="cm-surface-card p-6">
+          <cm-empty text="该分类暂无消息记录" icon="message" />
+        </view>
+      </view>
+    </cm-page>
+  </AppTheme>
+</template>

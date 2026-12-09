@@ -1,0 +1,124 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^wd-(.*)": "@wot-ui/x/components/wd-$1/wd-$1.vue"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "首页"
+      }
+    },
+    {
+      "path": "pages/verify/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "个人核验"
+      }
+    },
+    {
+      "path": "pages/attendance/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的出勤"
+      }
+    },
+    {
+      "path": "pages/subsidy/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的补助"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/login/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "员工登录"
+      }
+    },
+    {
+      "path": "pages/material/index",
+      "style": {
+        "navigationBarTitleText": "材料补交"
+      }
+    },
+    {
+      "path": "pages/messages/index",
+      "style": {
+        "navigationBarTitleText": "消息通知"
+      }
+    },
+    {
+      "path": "pages/profile-edit/index",
+      "style": {
+        "navigationBarTitleText": "补充个人资料"
+      }
+    },
+    {
+      "path": "pages/settings/index",
+      "style": {
+        "navigationBarTitleText": "主题与系统设置"
+      }
+    },
+    {
+      "path": "pages/punch-fix/index",
+      "style": {
+        "navigationBarTitleText": "补卡申请"
+      }
+    },
+    {
+      "path": "pages/fill/index",
+      "style": {
+        "navigationBarTitleText": "员工信息填报"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "就业奖励金申报 · 员工端",
+    "navigationBarBackgroundColor": "#1B3A57",
+    "backgroundColor": "#F4F6F8",
+    "darkmode": true
+  },
+  "tabBar": {
+    "custom": true,
+    "height": "0",
+    "color": "#64748B",
+    "selectedColor": "#1B3A57",
+    "backgroundColor": "#FFFFFF",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/verify/index",
+        "text": "核验"
+      },
+      {
+        "pagePath": "pages/attendance/index",
+        "text": "出勤"
+      },
+      {
+        "pagePath": "pages/subsidy/index",
+        "text": "补助"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  }
+}

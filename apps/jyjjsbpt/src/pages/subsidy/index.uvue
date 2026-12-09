@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import type { StaffSubsidyResp } from '@/api/staff'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { fetchStaffSubsidy } from '@/api/staff'
+import { routeGuard } from '@/utils/auth'
+
+const loading = ref(true)
+const loadError = ref('')
+const filterTab = ref('all')
+const data = ref<StaffSubsidyResp | null>(null)
+
+const tabOptions = [
+  { label: '全部批次', value: 'all' },
+  { label: '审核中', value: 'pending' },
+  { label: '已拨付', value: 'paid' },
+]
+
+const filteredItems = computed(() => {
+  const list = data.value?.items ?? []
+  if (filterTab.value === 'paid')
+    return list.filter(item => item.status === 6)
+  if (filterTab.value === 'pending')
+    return list.filter(item => item.status !== 6)
+  return list
+})
+
+const heroFooterItems = computed(() => [
+  `审核在途 ￥${(data.value?.pendingAmount ?? 0).toFixed(2)}`,
+  `发放批次 ${data.value?.items?.length ?? 0} 笔`,
+])
+
+function statusText(status: number) {
+  if (status === 6)
+    return '已拨付'
+  if (status === 5)
+    return '待发放'
+  if (status === 4)
+    return '已公示'
+  if (status === 3)
+    return '终审中'
+  return '审核中'
+}
+
+function statusTone(status: number) {
+  if (status === 6)
+    return 'ok' as const
+  if (status === 5 || status === 4)
+    return 'accent' as const
+  return 'info' as const
+}
+
+async function loadData() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    data.value = await fetchStaffSubsidy()
+  }
+  catch (err) {
+    loadError.value = err instanceof Error ? err.message : '加载补助记录失败'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/subsidy/index'))
+    return
+  void loadData()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <cm-page
+      :loading="loading && !data"
+      :error="loadError"
+      :on-retry="loadData"
+      empty-text="暂无补助发放记录"
+    >
+      <view class="px-4 pb-24 cm-aura-bg cm-safe-top">
+        <view class="pt-1 pb-3.5">
+          <text class="type-page-title text-main block">
+            我的补助
+          </text>
+        </view>
+
+        <cm-stat-hero
+          tag="财政直拨个人账户"
+          label="累计已到账就业奖励金"
+          :value="(data?.totalPaid ?? 0).toFixed(2)"
+          unit="元"
+          :footer-items="heroFooterItems"
+          class="mb-4"
+        />
+
+        <view class="cm-surface-card overflow-hidden mb-4">
+          <view class="px-4 pt-4 pb-1">
+            <cm-section-header title="备案收款银行卡" />
+          </view>
+          <cm-list-item
+            :title="data?.account?.bankName || '未备案开户银行'"
+            :subtitle="data?.account?.tail ? `尾号 **** ${data.account.tail}` : '请联系企业经办人补充或核对收款卡号'"
+            icon="idcard"
+            icon-tone="brand"
+            :border="false"
+          >
+            <template #right>
+              <cm-status-badge
+                :text="data?.account?.tail ? '已绑卡' : '待完善'"
+                :tone="data?.account?.tail ? 'ok' : 'warn'"
+              />
+            </template>
+          </cm-list-item>
+        </view>
+
+        <view class="mb-3">
+          <cm-segmented-tabs v-model="filterTab" :options="tabOptions" />
+        </view>
+
+        <view class="cm-surface-card p-4 mb-4">
+          <cm-section-header title="补助拨付明细" class="mb-2.5" />
+          <view v-if="filteredItems.length" class="flex flex-col">
+            <view
+              v-for="(item, idx) in filteredItems"
+              :key="String(item.applyId)"
+              class="py-3"
+              :class="idx < filteredItems.length - 1 ? 'border-0 border-b border-solid border-line' : ''"
+            >
+              <view class="flex flex-row items-start justify-between gap-2">
+                <view class="min-w-0 flex-1">
+                  <text class="type-label text-main block truncate">
+                    {{ item.name || '就业奖励金批次' }}
+                  </text>
+                  <text class="type-caption text-secondary block mt-0.5">
+                    {{ item.period ? `周期 ${item.period}` : '' }}{{ item.months ? ` · 核算 ${item.months} 个月` : '' }}
+                  </text>
+                </view>
+                <view class="text-right shrink-0">
+                  <text class="type-title text-brand num block">
+                    ￥{{ Number(item.amount || 0).toFixed(2) }}
+                  </text>
+                  <view class="mt-1 flex flex-row justify-end">
+                    <cm-status-badge :text="statusText(item.status)" :tone="statusTone(item.status)" />
+                  </view>
+                </view>
+              </view>
+              <text v-if="item.payTime" class="type-caption text-auxiliary block mt-1.5">
+                拨付时间：{{ item.payTime }}
+              </text>
+            </view>
+          </view>
+          <cm-empty v-else text="当前分类暂无补贴批次" icon="gift" />
+        </view>
+      </view>
+    </cm-page>
+    <AppTabBar current="subsidy" />
+  </AppTheme>
+</template>

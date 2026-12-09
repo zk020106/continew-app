@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import type { StaffVerifyItem } from '@/api/staff'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { fetchStaffVerify } from '@/api/staff'
+import { useStaffStore } from '@/stores/staff'
+import { routeGuard } from '@/utils/auth'
+
+const staffStore = useStaffStore()
+
+const loading = ref(true)
+const loadError = ref('')
+const items = ref<StaffVerifyItem[]>([])
+
+const summaryBanner = computed(() => {
+  const list = items.value
+  if (list.some(item => item.result === 0)) {
+    return {
+      tone: 'danger' as const,
+      title: '存在核验未通过项',
+      desc: '请核对身份或学籍材料，并及时上传补充证明',
+    }
+  }
+  if (list.length > 0 && list.every(item => item.result === 1)) {
+    return {
+      tone: 'ok' as const,
+      title: '基础核验已全部通过',
+      desc: '您的实名身份及参保/在籍信息已完成核验',
+    }
+  }
+  return {
+    tone: 'warn' as const,
+    title: '核验进行中',
+    desc: '部分数据正在与政务接口同步核对，请保持材料完整',
+  }
+})
+
+const profileCells = computed(() => [
+  { label: '员工姓名', value: staffStore.me?.name || '--' },
+  { label: '联系手机', value: staffStore.me?.phone || '--' },
+  { label: '证件号码', value: staffStore.me?.idCardNo || '--' },
+  { label: '用工单位', value: staffStore.me?.enterpriseName || '--' },
+])
+
+function badgeTone(result: 0 | 1 | null) {
+  if (result === 1)
+    return 'ok' as const
+  if (result === 0)
+    return 'danger' as const
+  return 'warn' as const
+}
+
+function badgeText(result: 0 | 1 | null) {
+  if (result === 1)
+    return '核验通过'
+  if (result === 0)
+    return '未通过'
+  return '待核验'
+}
+
+function itemIcon(key: string) {
+  if (key === 'idcard')
+    return 'idcard'
+  if (key === 'ssn')
+    return 'safe'
+  if (key === 'student')
+    return 'trophy'
+  return 'file'
+}
+
+function itemIconTone(result: 0 | 1 | null) {
+  if (result === 1)
+    return 'ok' as const
+  if (result === 0)
+    return 'danger' as const
+  return 'warn' as const
+}
+
+async function loadData() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const [, verifyRes] = await Promise.all([
+      staffStore.loadMe(),
+      fetchStaffVerify(),
+    ])
+    items.value = verifyRes.items ?? []
+  }
+  catch (err) {
+    loadError.value = err instanceof Error ? err.message : '加载核验记录失败'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function goMaterial() {
+  uni.navigateTo({ url: '/pages/material/index' })
+}
+
+function goProfileEdit() {
+  uni.navigateTo({ url: '/pages/profile-edit/index' })
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/verify/index'))
+    return
+  void loadData()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <cm-page
+      :loading="loading && items.length === 0"
+      :error="loadError"
+      :on-retry="loadData"
+      empty-text="暂无核验项目"
+    >
+      <view class="px-4 pb-24 cm-aura-bg cm-safe-top">
+        <view class="pt-1 pb-3.5 flex flex-row items-center justify-between">
+          <text class="type-page-title text-main block">
+            个人核验
+          </text>
+          <cm-status-badge text="联网核验" tone="info" />
+        </view>
+
+        <cm-notice-banner
+          :tone="summaryBanner.tone"
+          :title="summaryBanner.title"
+          :description="summaryBanner.desc"
+          class="mb-4"
+        />
+
+        <view class="cm-surface-card p-4 mb-4">
+          <cm-section-header title="已备案基本信息" class="mb-3">
+            <template #right>
+              <cm-status-badge :text="staffStore.me?.type === 1 ? '实习生' : '社招人员'" tone="accent" />
+            </template>
+          </cm-section-header>
+          <view class="grid grid-cols-2 gap-2.5">
+            <view
+              v-for="cell in profileCells"
+              :key="cell.label"
+              class="rounded-xl bg-sunken px-3 py-2.5"
+            >
+              <text class="type-caption text-secondary block">
+                {{ cell.label }}
+              </text>
+              <text class="type-label text-main block mt-1 truncate">
+                {{ cell.value }}
+              </text>
+            </view>
+          </view>
+        </view>
+
+        <view class="cm-surface-card overflow-hidden mb-4">
+          <view class="px-4 pt-4 pb-1">
+            <cm-section-header
+              title="资质核验明细"
+              action-text="去传材料"
+              clickable
+              @action="goMaterial"
+            />
+          </view>
+          <view v-if="items.length">
+            <cm-list-item
+              v-for="(item, idx) in items"
+              :key="item.key"
+              :title="item.label"
+              :subtitle="`${item.channel}${item.verifiedTime ? ` · ${item.verifiedTime}` : ''}${item.detail ? `（${item.detail}）` : ''}`"
+              :icon="itemIcon(item.key)"
+              :icon-tone="itemIconTone(item.result)"
+              :border="idx < items.length - 1"
+            >
+              <template #right>
+                <cm-status-badge :text="badgeText(item.result)" :tone="badgeTone(item.result)" />
+              </template>
+            </cm-list-item>
+          </view>
+          <view v-else class="px-4 pb-4">
+            <cm-empty text="暂无核验明细" icon="safe" />
+          </view>
+        </view>
+
+        <view class="grid grid-cols-2 gap-3">
+          <wd-button type="primary" block @click="goMaterial">
+            补充申报材料
+          </wd-button>
+          <wd-button variant="plain" block @click="goProfileEdit">
+            完善个人资料
+          </wd-button>
+        </view>
+      </view>
+    </cm-page>
+    <AppTabBar current="verify" />
+  </AppTheme>
+</template>

@@ -1,0 +1,240 @@
+<script setup lang="ts">
+import type { StaffAttendanceResp, StaffPunchItem } from '@/api/staff'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { fetchStaffAttendance } from '@/api/staff'
+import { routeGuard } from '@/utils/auth'
+
+const loading = ref(true)
+const loadError = ref('')
+const selectedMonth = ref('')
+const data = ref<StaffAttendanceResp | null>(null)
+
+function formatNowMonth() {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  return `${y}-${m}`
+}
+
+function shiftMonth(baseMonth: string, delta: number) {
+  const [yStr, mStr] = (baseMonth || formatNowMonth()).split('-')
+  const d = new Date(Number(yStr), Number(mStr) - 1 + delta, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+const nowMonth = formatNowMonth()
+const activeMonth = computed(() => selectedMonth.value || data.value?.current?.statMonth || nowMonth)
+const canNextMonth = computed(() => activeMonth.value < nowMonth)
+
+const heroFooterItems = computed(() => {
+  const cur = data.value?.current
+  return [
+    `应出勤 ${cur?.expectedDays ?? 0} 天`,
+    `实际出勤 ${cur?.actualDays ?? 0} 天`,
+    `达标阈值 ${cur?.threshold ?? 80}%`,
+  ]
+})
+
+function punchLabel(status?: number) {
+  if (status === 1)
+    return '正常'
+  if (status === 2)
+    return '缺卡异常'
+  if (status === 3)
+    return '迟到/早退'
+  return '待记录'
+}
+
+function punchTone(status?: number) {
+  if (status === 1)
+    return 'ok' as const
+  if (status === 2)
+    return 'danger' as const
+  if (status === 3)
+    return 'warn' as const
+  return 'muted' as const
+}
+
+function punchIconTone(status?: number) {
+  const t = punchTone(status)
+  return t === 'muted' ? ('neutral' as const) : t
+}
+
+function punchRange(item?: Partial<StaffPunchItem> | null) {
+  if (!item?.date)
+    return '今日暂无打卡记录'
+  return `${item.punchIn || '--:--'} ~ ${item.punchOut || '--:--'}`
+}
+
+async function loadData(month?: string) {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const res = await fetchStaffAttendance(month || selectedMonth.value || undefined)
+    data.value = res
+    if (!selectedMonth.value && res.current?.statMonth)
+      selectedMonth.value = res.current.statMonth
+  }
+  catch (err) {
+    loadError.value = err instanceof Error ? err.message : '加载出勤数据失败'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function selectMonth(month: string) {
+  selectedMonth.value = month
+  void loadData(month)
+}
+
+function goPunchFix(date?: string) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ''
+  uni.navigateTo({ url: `/pages/punch-fix/index${query}` })
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/attendance/index'))
+    return
+  void loadData()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <cm-page
+      :loading="loading && !data"
+      :error="loadError"
+      :on-retry="() => loadData()"
+      empty-text="暂无出勤记录"
+    >
+      <view class="px-4 pb-24 cm-aura-bg cm-safe-top">
+        <view class="pt-1 pb-3.5 flex flex-row items-center justify-between">
+          <text class="type-page-title text-main block">
+            我的出勤
+          </text>
+          <view class="flex flex-row items-center gap-1.5 bg-card border border-solid border-line rounded-full px-2.5 py-1 shrink-0">
+            <view class="px-1" @tap="selectMonth(shiftMonth(activeMonth, -1))">
+              <wd-icon name="arrow-left" size="14px" />
+            </view>
+            <text class="type-caption text-main num">
+              {{ activeMonth }}
+            </text>
+            <view
+              class="px-1"
+              :class="canNextMonth ? '' : 'opacity-30'"
+              @tap="canNextMonth ? selectMonth(shiftMonth(activeMonth, 1)) : undefined"
+            >
+              <wd-icon name="arrow-right" size="14px" />
+            </view>
+          </view>
+        </view>
+
+        <cm-stat-hero
+          tone="accent"
+          :tag="data?.current?.qualified ? '本月出勤已达标' : '待持续累积出勤'"
+          :label="`${activeMonth} 月度出勤率`"
+          :value="(data?.current?.rate ?? 0).toFixed(1)"
+          unit="%"
+          :footer-items="heroFooterItems"
+          class="mb-4"
+        />
+
+        <view class="cm-surface-card p-4 mb-4">
+          <view class="flex flex-row items-center justify-between mb-2">
+            <text class="type-label text-main">
+              月度达标进度
+            </text>
+            <text class="type-caption text-secondary num">
+              要求 ≥ {{ data?.current?.threshold ?? 80 }}%
+            </text>
+          </view>
+          <cm-progress-bar
+            :percent="data?.current?.rate ?? 0"
+            :tone="data?.current?.qualified ? 'ok' : 'warn'"
+            :height="9"
+          />
+        </view>
+
+        <view class="cm-surface-card overflow-hidden mb-4">
+          <view class="px-4 pt-4 pb-1">
+            <cm-section-header
+              title="今日考勤"
+              action-text="申请补卡"
+              clickable
+              @action="goPunchFix(data?.today?.date)"
+            />
+          </view>
+          <cm-list-item
+            :title="data?.today?.date || '今日'"
+            :subtitle="punchRange(data?.today)"
+            icon="clock-circle"
+            :icon-tone="punchIconTone(data?.today?.status)"
+            :border="false"
+          >
+            <template #right>
+              <cm-status-badge :text="punchLabel(data?.today?.status)" :tone="punchTone(data?.today?.status)" />
+            </template>
+          </cm-list-item>
+        </view>
+
+        <view v-if="data?.months?.length" class="cm-surface-card p-4 mb-4">
+          <cm-section-header title="近月结算记录" class="mb-3" />
+          <view class="grid grid-cols-2 gap-2.5">
+            <view
+              v-for="m in data.months"
+              :key="m.month"
+              class="p-3 rounded-xl border border-solid transition-all"
+              :class="m.month === activeMonth ? 'cm-card-selected' : 'bg-sunken border-line'"
+              @tap="selectMonth(m.month)"
+            >
+              <view class="flex flex-row items-center justify-between">
+                <text class="type-label text-main num">
+                  {{ m.month }}
+                </text>
+                <cm-status-badge :text="m.qualified ? '达标' : '未达'" :tone="m.qualified ? 'ok' : 'warn'" />
+              </view>
+              <text class="type-title text-brand num block mt-1.5">
+                {{ m.rate.toFixed(1) }}%
+              </text>
+              <text class="type-caption text-secondary num block mt-0.5">
+                {{ m.actualDays }} / {{ m.expectedDays }} 天
+              </text>
+            </view>
+          </view>
+        </view>
+
+        <view class="cm-surface-card overflow-hidden">
+          <view class="px-4 pt-4 pb-1">
+            <cm-section-header title="本月打卡明细" />
+          </view>
+          <view v-if="data?.days?.length">
+            <cm-list-item
+              v-for="(day, idx) in data.days"
+              :key="day.date"
+              :title="day.date"
+              :subtitle="`${day.punchIn || '--:--'} ~ ${day.punchOut || '--:--'}`"
+              :clickable="day.status !== 1"
+              :border="idx < data.days.length - 1"
+              @click="day.status !== 1 ? goPunchFix(day.date) : undefined"
+            >
+              <template #right>
+                <view class="flex flex-row items-center gap-2">
+                  <cm-status-badge :text="punchLabel(day.status)" :tone="punchTone(day.status)" />
+                  <text v-if="day.status !== 1" class="type-caption text-brand">
+                    补卡
+                  </text>
+                </view>
+              </template>
+            </cm-list-item>
+          </view>
+          <view v-else class="px-4 pb-4">
+            <cm-empty text="该月暂无打卡流水" icon="calendar-line" />
+          </view>
+        </view>
+      </view>
+    </cm-page>
+    <AppTabBar current="attendance" />
+  </AppTheme>
+</template>

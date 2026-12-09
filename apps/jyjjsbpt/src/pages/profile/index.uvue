@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { useTheme } from '@/composables/use-theme'
+import { useStaffStore } from '@/stores/staff'
+import { routeGuard } from '@/utils/auth'
+
+const staffStore = useStaffStore()
+const { currentPreset, isDark } = useTheme()
+
+const loading = ref(false)
+const showLogoutConfirm = ref(false)
+
+const me = computed(() => staffStore.me)
+const avatarChar = computed(() => (me.value?.name || staffStore.brief?.name || '员').slice(0, 1))
+const staffTypeLabel = computed(() => {
+  const t = me.value?.type ?? staffStore.brief?.type
+  return t === 1 ? '实习生' : '社招员工'
+})
+
+async function loadProfile() {
+  loading.value = true
+  try {
+    await staffStore.loadMe()
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function goPage(url: string) {
+  uni.navigateTo({ url })
+}
+
+async function confirmLogout() {
+  showLogoutConfirm.value = false
+  await staffStore.logout()
+  uni.reLaunch({ url: '/pages/login/index' })
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/profile/index'))
+    return
+  void loadProfile()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <view class="min-h-screen bg-page cm-aura-bg px-4 pb-24 cm-safe-top">
+      <view class="pt-1 pb-3.5">
+        <text class="type-page-title text-main block">
+          个人中心
+        </text>
+      </view>
+
+      <view class="cm-brand-gradient rounded-2xl p-5 text-on-brand shadow-brand mb-4">
+        <view class="flex flex-row items-center gap-3.5">
+          <view class="w-13 h-13 rounded-2xl bg-on-brand/18 border border-solid border-on-brand/25 flex flex-row items-center justify-center shrink-0">
+            <text class="type-page-title text-on-brand">
+              {{ avatarChar }}
+            </text>
+          </view>
+          <view class="min-w-0 flex-1">
+            <view class="flex flex-row items-center gap-2">
+              <text class="type-title text-on-brand truncate">
+                {{ me?.name || staffStore.brief?.name || '员工' }}
+              </text>
+              <view class="px-2 py-0.5 rounded-full bg-on-brand/18 shrink-0">
+                <text class="type-caption text-on-brand">
+                  {{ staffTypeLabel }}
+                </text>
+              </view>
+            </view>
+            <text class="type-caption text-on-brand/85 block mt-1 truncate">
+              {{ me?.enterpriseName || staffStore.brief?.enterpriseName || '--' }}
+            </text>
+            <text v-if="me?.employmentDate" class="type-caption text-on-brand/72 block mt-0.5">
+              入职/实习起始：{{ me.employmentDate }}
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <view class="cm-surface-card overflow-hidden mb-4">
+        <view class="px-4 pt-4 pb-1">
+          <cm-section-header
+            title="个人档案信息"
+            action-text="补充/修改"
+            clickable
+            @action="goPage('/pages/profile-edit/index')"
+          />
+        </view>
+        <cm-list-item title="联系手机" :right-text="me?.phone || '--'" />
+        <cm-list-item title="身份证号" :right-text="me?.idCardNo || '--'" />
+        <cm-list-item
+          v-if="me?.type === 1"
+          title="院校专业"
+          :right-text="[me?.school, me?.major].filter(Boolean).join(' · ') || '未填写'"
+        />
+        <cm-list-item
+          title="发放银行卡"
+          :right-text="me?.bankCardTail ? `${me?.bankName || '银行卡'} (尾号 ${me.bankCardTail})` : '未绑定'"
+        />
+        <cm-list-item
+          title="居住地址"
+          :right-text="me?.address || '待补充'"
+        />
+        <cm-list-item
+          title="紧急联系人"
+          :right-text="me?.emergencyContact ? `${me.emergencyContact} ${me.emergencyPhone || ''}` : '待补充'"
+          :border="false"
+        />
+      </view>
+
+      <view class="cm-surface-card overflow-hidden mb-5">
+        <view class="px-4 pt-4 pb-1">
+          <cm-section-header title="常用服务与设置" />
+        </view>
+        <cm-list-item
+          title="材料补交"
+          subtitle="身份证、学信/毕业证、合同上传"
+          icon="folder"
+          icon-tone="accent"
+          clickable
+          arrow
+          @click="goPage('/pages/material/index')"
+        />
+        <cm-list-item
+          title="消息通知"
+          subtitle="系统审核结果与催补提醒"
+          icon="notification"
+          icon-tone="warn"
+          clickable
+          arrow
+          @click="goPage('/pages/messages/index')"
+        />
+        <cm-list-item
+          title="补卡申请"
+          subtitle="考勤缺卡漏打自助提交"
+          icon="clock-circle"
+          icon-tone="brand"
+          clickable
+          arrow
+          @click="goPage('/pages/punch-fix/index')"
+        />
+        <cm-list-item
+          title="主题与外观设置"
+          subtitle="配色方案及深/浅模式切换"
+          icon="skin"
+          icon-tone="ok"
+          :right-text="`${currentPreset.name} · ${isDark ? '深色' : '浅色'}`"
+          clickable
+          arrow
+          :border="false"
+          @click="goPage('/pages/settings/index')"
+        />
+      </view>
+
+      <wd-button type="danger" variant="plain" block @click="showLogoutConfirm = true">
+        退出当前登录
+      </wd-button>
+
+      <view
+        v-if="showLogoutConfirm"
+        class="fixed inset-0 z-50 flex flex-row items-end justify-center px-4 pb-8"
+        style="background-color: rgba(15, 23, 42, 0.52);"
+        @tap="showLogoutConfirm = false"
+      >
+        <view class="cm-surface-panel w-full p-5" @tap.stop>
+          <text class="type-title text-main block">
+            确认退出登录
+          </text>
+          <text class="type-body text-secondary block mt-1.5 mb-4">
+            退出后需要重新输入手机号与身份证后 6 位验证身份。
+          </text>
+          <view class="grid grid-cols-2 gap-3">
+            <wd-button variant="plain" block @click="showLogoutConfirm = false">
+              取消
+            </wd-button>
+            <wd-button type="danger" block @click="confirmLogout">
+              确认退出
+            </wd-button>
+          </view>
+        </view>
+      </view>
+    </view>
+    <AppTabBar current="profile" />
+  </AppTheme>
+</template>

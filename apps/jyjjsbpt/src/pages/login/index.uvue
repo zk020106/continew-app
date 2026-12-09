@@ -1,0 +1,128 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { feedback } from '@/api/feedback'
+import { useStaffStore } from '@/stores/staff'
+
+const staffStore = useStaffStore()
+
+const form = reactive({
+  phone: '',
+  idCardTail: '',
+})
+const submitting = ref(false)
+
+async function handleLogin() {
+  if (submitting.value)
+    return
+  const phone = form.phone.trim()
+  const tail = form.idCardTail.trim()
+  if (!/^1\d{10}$/.test(phone)) {
+    feedback.show('请输入正确的 11 位手机号码')
+    return
+  }
+  if (tail.length < 4) {
+    feedback.show('请输入身份证号后 6 位')
+    return
+  }
+  submitting.value = true
+  try {
+    await staffStore.login(phone, tail)
+    feedback.success('登录成功')
+    uni.reLaunch({ url: '/pages/home/index' })
+  }
+  catch {
+    // 错误已由全局请求器提示
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+function goPunchFix() {
+  uni.navigateTo({ url: '/pages/punch-fix/index' })
+}
+</script>
+
+<template>
+  <AppTheme>
+    <view class="min-h-screen bg-page cm-aura-bg flex flex-col justify-between px-5 pb-8 cm-safe-top">
+      <view>
+        <view class="flex flex-row items-center gap-2 pt-3 pb-5">
+          <view class="w-8 h-8 rounded-xl bg-brand-soft flex flex-row items-center justify-center cm-icon-brand">
+            <wd-icon name="safe" size="18px" />
+          </view>
+          <text class="type-label text-secondary">
+            就业奖励金申报平台 · 员工个人端
+          </text>
+        </view>
+
+        <view class="cm-brand-gradient rounded-2xl p-5 text-on-brand shadow-brand mb-5">
+          <text class="type-caption text-on-brand/80 block mb-1.5">
+            就业奖励金申报平台
+          </text>
+          <text class="type-page-title text-on-brand block">
+            员工个人服务门户
+          </text>
+        </view>
+
+        <view class="cm-surface-panel p-5">
+          <text class="type-title text-main block mb-4">
+            员工身份登录
+          </text>
+
+          <view class="flex flex-col gap-3.5">
+            <view class="cm-field gap-2.5">
+              <wd-icon name="phone" size="18px" />
+              <view class="flex-1">
+                <wd-input
+                  v-model="form.phone"
+                  type="number"
+                  :maxlength="11"
+                  placeholder="请输入 11 位手机号码"
+                  no-border
+                  clearable
+                />
+              </view>
+            </view>
+
+            <view class="cm-field gap-2.5">
+              <wd-icon name="idcard" size="18px" />
+              <view class="flex-1">
+                <wd-input
+                  v-model="form.idCardTail"
+                  :maxlength="6"
+                  placeholder="请输入身份证号后 6 位（含 X）"
+                  no-border
+                  clearable
+                />
+              </view>
+            </view>
+
+            <view class="pt-1.5">
+              <wd-button
+                type="primary"
+                block
+                size="large"
+                :loading="submitting"
+                @click="handleLogin"
+              >
+                登录查询
+              </wd-button>
+            </view>
+          </view>
+
+          <view class="mt-4 pt-3.5 border-0 border-t border-solid border-line flex flex-row items-center justify-between">
+            <text class="type-caption text-secondary">
+              考勤缺卡或漏打卡？
+            </text>
+            <view class="py-1" @tap="goPunchFix">
+              <text class="type-label text-brand">
+                免登录自助补卡 →
+              </text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </AppTheme>
+</template>

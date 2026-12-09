@@ -1,0 +1,110 @@
+/* ==========================================================================
+ * 语义表面容器与原子化无法表达的基础装饰类
+ * ========================================================================== */
+
+.cm-aura-bg {
+  background-image: var(--cm-hero-aura);
+  background-repeat: no-repeat;
+}
+
+.cm-brand-gradient {
+  background-image: var(--cm-brand-gradient);
+}
+
+.cm-accent-gradient {
+  background-image: var(--cm-accent-gradient);
+}
+
+.cm-surface-card {
+  background-color: var(--cm-bg-card);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-lg);
+  box-shadow: var(--cm-elevation-1);
+}
+
+.cm-surface-panel {
+  background-color: var(--cm-bg-card);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-xl);
+  box-shadow: var(--cm-elevation-2);
+}
+
+.cm-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  background-color: var(--cm-bg-sunken);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-md);
+  box-sizing: border-box;
+}
+
+.cm-field-area {
+  min-height: 84px;
+  padding: 12px 14px;
+  background-color: var(--cm-bg-sunken);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-md);
+  box-sizing: border-box;
+}
+
+.cm-field .wd-input,
+.cm-field-area .wd-textarea {
+  background-color: transparent !important;
+  padding: 0 !important;
+}
+
+.cm-field .wd-icon {
+  color: var(--wot-text-placeholder) !important;
+}
+
+.cm-field .wd-input::after,
+.cm-field-area .wd-textarea::after {
+  display: none !important;
+}
+
+.cm-safe-top {
+  padding-top: calc(var(--status-bar-height, 0px) + 12px);
+}
+
+.cm-tabbar-wrap .wd-tabbar {
+  background-color: var(--cm-bg-tabbar) !important;
+  border-top: 1px solid var(--cm-border) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.cm-card-selected {
+  background-color: var(--cm-primary-soft) !important;
+  border-color: var(--cm-primary) !important;
+}
+
+.cm-icon-brand .wd-icon {
+  color: var(--cm-primary) !important;
+}
+
+.cm-icon-accent .wd-icon {
+  color: var(--cm-accent) !important;
+}
+
+.cm-icon-success .wd-icon {
+  color: var(--wot-success-main, #16a34a) !important;
+}
+
+.cm-icon-warning .wd-icon {
+  color: var(--wot-warning-main, #d97706) !important;
+}
+
+.cm-icon-danger .wd-icon {
+  color: var(--wot-danger-main, #dc2626) !important;
+}
+
+.cm-icon-muted .wd-icon {
+  color: var(--wot-text-placeholder) !important;
+}
+
+.cm-icon-on-brand .wd-icon {
+  color: var(--cm-on-primary) !important;
+}

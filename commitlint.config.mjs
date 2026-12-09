@@ -10,7 +10,7 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['demo', 'core', 'admin-adapter', 'ui', 'eslint-config', 'app'],
+      ['demo', 'jyjjsbpt', 'core', 'admin-adapter', 'ui', 'eslint-config', 'app'],
     ],
     'scope-empty': [0],
     'subject-case': [0],

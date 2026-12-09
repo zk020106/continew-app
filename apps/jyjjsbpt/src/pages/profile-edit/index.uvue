@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import { safeBack } from '@continew-app/core'
+import { onShow } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { feedback } from '@/api/feedback'
+import { updateStaffMe } from '@/api/staff'
+import { useStaffStore } from '@/stores/staff'
+import { routeGuard } from '@/utils/auth'
+
+const staffStore = useStaffStore()
+
+const form = reactive({
+  address: '',
+  emergencyContact: '',
+  emergencyPhone: '',
+})
+const saving = ref(false)
+
+async function initForm() {
+  const me = await staffStore.loadMe()
+  if (me) {
+    form.address = me.address || ''
+    form.emergencyContact = me.emergencyContact || ''
+    form.emergencyPhone = me.emergencyPhone || ''
+  }
+}
+
+async function handleSave() {
+  if (!form.address.trim() && !form.emergencyContact.trim()) {
+    feedback.show('请至少填写居住地址或紧急联系人')
+    return
+  }
+  saving.value = true
+  try {
+    await updateStaffMe({
+      address: form.address.trim(),
+      emergencyContact: form.emergencyContact.trim(),
+      emergencyPhone: form.emergencyPhone.trim(),
+    })
+    await staffStore.loadMe()
+    feedback.success('个人资料已更新')
+    safeBack('/pages/profile/index')
+  }
+  catch {
+    // 统一由请求器提示
+  }
+  finally {
+    saving.value = false
+  }
+}
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/profile-edit/index'))
+    return
+  void initForm()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <view class="min-h-screen bg-page px-4 py-4 flex flex-col gap-4">
+      <view class="cm-surface-card p-4">
+        <cm-section-header title="联系与居住信息" class="mb-3" />
+
+        <view class="flex flex-col gap-3.5">
+          <view>
+            <text class="type-caption text-secondary block mb-1.5">
+              现居住地址
+            </text>
+            <view class="cm-field-area">
+              <wd-textarea
+                v-model="form.address"
+                :maxlength="200"
+                placeholder="请输入省市区及详细居住门牌地址"
+                :auto-height="true"
+                no-border
+              />
+            </view>
+          </view>
+
+          <view>
+            <text class="type-caption text-secondary block mb-1.5">
+              紧急联系人姓名
+            </text>
+            <view class="cm-field gap-2">
+              <wd-icon name="user" size="16px" />
+              <wd-input
+                v-model="form.emergencyContact"
+                :maxlength="50"
+                placeholder="例如：配偶或直系亲属姓名"
+                no-border
+                clearable
+                class="flex-1"
+              />
+            </view>
+          </view>
+
+          <view>
+            <text class="type-caption text-secondary block mb-1.5">
+              紧急联系人手机
+            </text>
+            <view class="cm-field gap-2">
+              <wd-icon name="phone" size="16px" />
+              <wd-input
+                v-model="form.emergencyPhone"
+                type="number"
+                :maxlength="11"
+                placeholder="请输入 11 位联系电话"
+                no-border
+                clearable
+                class="flex-1"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <wd-button type="primary" block size="large" :loading="saving" @click="handleSave">
+        保存修改
+      </wd-button>
+    </view>
+  </AppTheme>
+</template>

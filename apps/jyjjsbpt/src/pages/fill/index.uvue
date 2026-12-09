@@ -1,0 +1,156 @@
+<script setup lang="ts">
+import type { H5FillContextResp } from '@/api/staff'
+import { pickRouteParam } from '@continew-app/core'
+import { onLoad } from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
+import { feedback } from '@/api/feedback'
+import { fetchFillContext, submitFillForm } from '@/api/staff'
+
+const token = ref('')
+const context = ref<H5FillContextResp | null>(null)
+const loadingContext = ref(false)
+const contextError = ref('')
+const submitted = ref(false)
+const submitting = ref(false)
+
+const form = reactive({
+  name: '',
+  idCardNo: '',
+  phone: '',
+  school: '',
+  major: '',
+  bankName: '',
+  bankCardNo: '',
+})
+
+const canSubmit = computed(() =>
+  Boolean(token.value && form.name.trim() && form.idCardNo.trim().length >= 15),
+)
+
+async function loadContext() {
+  if (!token.value) {
+    contextError.value = '缺少企业填报令牌，请通过企业下发的专属链接访问'
+    return
+  }
+  loadingContext.value = true
+  contextError.value = ''
+  try {
+    context.value = await fetchFillContext(token.value)
+  }
+  catch (err) {
+    contextError.value = err instanceof Error ? err.message : '填报链接无效或已过期'
+  }
+  finally {
+    loadingContext.value = false
+  }
+}
+
+async function handleSubmit() {
+  if (!canSubmit.value) {
+    feedback.show('请填写姓名和完整身份证号')
+    return
+  }
+  submitting.value = true
+  try {
+    await submitFillForm({
+      token: token.value,
+      name: form.name.trim(),
+      idCardNo: form.idCardNo.trim(),
+      phone: form.phone.trim() || undefined,
+      school: form.school.trim() || undefined,
+      major: form.major.trim() || undefined,
+      bankName: form.bankName.trim() || undefined,
+      bankCardNo: form.bankCardNo.trim() || undefined,
+    })
+    submitted.value = true
+    feedback.success('信息提交成功')
+  }
+  catch {
+    // 统一由请求器提示
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+function goLogin() {
+  uni.reLaunch({ url: '/pages/login/index' })
+}
+
+onLoad((options) => {
+  token.value = pickRouteParam('token') ?? (options?.token as string | undefined) ?? ''
+  void loadContext()
+})
+</script>
+
+<template>
+  <AppTheme>
+    <cm-page :loading="loadingContext" :error="contextError" :on-retry="loadContext">
+      <view class="min-h-screen bg-page px-4 py-4 flex flex-col gap-4">
+        <view v-if="submitted" class="cm-surface-card p-6 text-center">
+          <cm-empty text="信息填报已提交，请等待企业管理员确认入档" icon="check-circle" />
+          <view class="mt-4">
+            <wd-button type="primary" block @click="goLogin">
+              前往员工登录查询
+            </wd-button>
+          </view>
+        </view>
+
+        <template v-else>
+          <view class="cm-brand-gradient rounded-2xl p-4 text-on-brand shadow-brand">
+            <text class="type-caption text-on-brand/80 block">
+              免登录员工档案采集
+            </text>
+            <text class="type-title text-on-brand block mt-1">
+              {{ context?.enterpriseName || '企业员工填报' }}
+            </text>
+            <text v-if="context?.expireTime" class="type-caption text-on-brand/75 block mt-1">
+              有效期至：{{ context.expireTime }}
+            </text>
+          </view>
+
+          <view class="cm-surface-card p-4 flex flex-col gap-3">
+            <view class="cm-field gap-2">
+              <wd-icon name="user" size="16px" />
+              <wd-input v-model="form.name" placeholder="员工姓名（必填）" no-border clearable class="flex-1" />
+            </view>
+            <view class="cm-field gap-2">
+              <wd-icon name="idcard" size="16px" />
+              <wd-input v-model="form.idCardNo" :maxlength="18" placeholder="18 位身份证号（必填）" no-border clearable class="flex-1" />
+            </view>
+            <view class="cm-field gap-2">
+              <wd-icon name="phone" size="16px" />
+              <wd-input v-model="form.phone" type="number" :maxlength="11" placeholder="手机号码（用于后续登录）" no-border clearable class="flex-1" />
+            </view>
+            <view class="cm-field gap-2">
+              <wd-icon name="trophy" size="16px" />
+              <wd-input v-model="form.school" placeholder="院校名称（实习生填写）" no-border clearable class="flex-1" />
+            </view>
+            <view class="cm-field gap-2">
+              <wd-icon name="file" size="16px" />
+              <wd-input v-model="form.major" placeholder="所学专业（实习生填写）" no-border clearable class="flex-1" />
+            </view>
+            <view class="cm-field gap-2">
+              <wd-icon name="company" size="16px" />
+              <wd-input v-model="form.bankName" placeholder="开户银行（选填）" no-border clearable class="flex-1" />
+            </view>
+            <view class="cm-field gap-2">
+              <wd-icon name="lock" size="16px" />
+              <wd-input v-model="form.bankCardNo" type="number" placeholder="银行卡号（选填，密文保存）" no-border clearable class="flex-1" />
+            </view>
+          </view>
+
+          <wd-button
+            type="primary"
+            block
+            size="large"
+            :loading="submitting"
+            @click="handleSubmit"
+          >
+            提交填报信息
+          </wd-button>
+        </template>
+      </view>
+    </cm-page>
+  </AppTheme>
+</template>
